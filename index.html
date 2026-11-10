@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>校园美食地图助手 | Campus Food Map Assistant</title>
+
+  <!-- Bootstrap 5 (pure, simple, clean) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #ff5a5f;
+      --chip: #f1f5f9;
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #ff6b6b;
+      --chip: #334155;
+    }
+    html, body { height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      transition: background .25s ease, color .25s ease;
+      margin: 0;
+    }
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    .app-header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex: 0 0 auto;
+    }
+    .app-main {
+      flex: 1 1 auto;
+      display: flex;
+      min-height: 0;
+    }
+    .side-panel {
+      width: 420px;
+      flex: 0 0 420px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 14px;
+    }
+    /* Right column: map on top, "我的收藏" panel below */
+    .map-panel {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .map-area {
+      flex: 1 1 auto;
+      position: relative;
+      min-height: 0;
+    }
+    #mapContainer { position: absolute; inset: 0; }
+    .brand { font-weight: 700; font-size: 1.05rem; }
+    .brand .sub { color: var(--muted); font-weight: 400; font-size: .8rem; margin-left: 6px; }
+    .loc-card {
+      background: var(--chip);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .loc-card .label { color: var(--muted); font-size: .75rem; }
+    .loc-card .value { font-weight: 600; }
+    .chip {
+      display: inline-block;
+      background: var(--chip);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: .78rem;
+      margin: 3px 4px 3px 0;
+      cursor: pointer;
+      user-select: none;
+      transition: background .15s ease;
+    }
+    .chip:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .rest-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: border-color .15s ease, transform .1s ease;
+    }
+    .rest-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .rest-item .name { font-weight: 600; }
+    .rest-item .meta { color: var(--muted); font-size: .78rem; margin-top: 2px; }
+    .rest-item .reason { font-size: .78rem; margin-top: 4px; color: var(--accent); }
+    .price-badge { font-size: .72rem; padding: 1px 7px; border-radius: 6px; }
+    .price-budget { background:#dcfce7; color:#166534; }
+    .price-mid    { background:#fef9c3; color:#854d0e; }
+    .price-high   { background:#fee2e2; color:#991b1b; }
+    [data-theme="dark"] .price-budget { background:#14532d; color:#bbf7d0; }
+    [data-theme="dark"] .price-mid    { background:#713f12; color:#fde68a; }
+    [data-theme="dark"] .price-high   { background:#7f1d1d; color:#fecaca; }
+    .sort-btn {
+      border: 1px solid var(--border);
+      background: var(--chip);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: .8rem;
+      cursor: pointer;
+    }
+    .sort-btn.active { background: var(--accent); color:#fff; border-color: var(--accent); }
+    .loading { color: var(--muted); font-size: .85rem; padding: 8px 4px; }
+    .err-banner {
+      background:#fef2f2; color:#991b1b; border:1px solid #fecaca;
+      border-radius:8px; padding:6px 10px; font-size:.78rem; margin-bottom:10px;
+    }
+    [data-theme="dark"] .err-banner { background:#450a0a; color:#fecaca; border-color:#7f1d1d; }
+    .map-overlay {
+      position: absolute; top: 12px; left: 12px; z-index: 200;
+      background: var(--panel); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 10px; font-size: .78rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    }
+    .theme-toggle {
+      border: 1px solid var(--border);
+      background: var(--chip);
+      color: var(--text);
+      border-radius: 999px;
+      width: 38px; height: 38px;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .scroll-area { max-height: 100%; }
+    /* Amap info-window text color fix in dark mode */
+    [data-theme="dark"] .amap-info-content { color: #1f2937; }
+
+    /* ---- Favorites: heart button on each restaurant card ---- */
+    .fav-btn {
+      border: none;
+      background: transparent;
+      padding: 0 2px;
+      font-size: 1.05rem;
+      line-height: 1;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .fav-btn:hover, .fav-btn.is-fav { color: var(--accent); }
+
+    /* ---- Favorites: "我的收藏" panel under the map ---- */
+    .fav-panel {
+      flex: 0 0 240px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+    }
+    .fav-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: .9rem;
+    }
+    .fav-panel-header .count { color: var(--muted); font-weight: 400; font-size: .78rem; }
+    .fav-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 12px; }
+    .fav-empty { color: var(--muted); font-size: .82rem; padding: 24px 8px; text-align: center; }
+    .fav-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      margin-bottom: 6px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color .15s ease;
+    }
+    .fav-item:hover { border-color: var(--accent); }
+    .fav-item .info { flex: 1 1 auto; min-width: 0; }
+    .fav-item .name { font-weight: 600; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fav-item .meta { color: var(--muted); font-size: .75rem; }
+    .icon-btn {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--chip);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: .78rem;
+      cursor: pointer;
+    }
+    .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ---- Favorites: toast messages ---- */
+    .toast-stack {
+      position: fixed; top: 64px; right: 16px; z-index: 1100;
+      display: flex; flex-direction: column; gap: 8px;
+      pointer-events: none;
+    }
+    .app-toast {
+      min-width: 180px;
+      background: var(--panel); color: var(--text);
+      border: 1px solid var(--border); border-left: 4px solid var(--accent);
+      border-radius: 8px; padding: 8px 12px; font-size: .85rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,.15);
+    }
+    .app-toast.success { border-left-color: #16a34a; }
+    .app-toast.error { border-left-color: #dc2626; }
+
+    /* ---- Map info window (built with DOM APIs, see buildInfoContent) ---- */
+    .iw { min-width: 200px; line-height: 1.5; color: #1f2937; }
+    .iw-name { font-weight: 600; font-size: 14px; }
+    .iw-meta { color: #666; font-size: 12px; margin-top: 4px; }
+    .iw-rating { color: #fbbf24; font-size: 12px; }
+    .iw-reason { color: #ff5a5f; font-size: 12px; margin-top: 4px; }
+    .iw-fav {
+      margin-top: 6px;
+      border: 1px solid #ff5a5f; background: #fff; color: #ff5a5f;
+      border-radius: 6px; padding: 2px 10px; font-size: 12px; cursor: pointer;
+    }
+    .iw-fav.is-fav { background: #ff5a5f; color: #fff; }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell" :data-theme="darkMode ? 'dark' : 'light'">
+
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <i class="bi bi-geo-alt-fill" style="color: var(--accent)"></i>
+        校园美食地图助手
+        <span class="sub">Campus Food Map Assistant</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="text-muted small" style="color: var(--muted)">深色模式</span>
+        <button class="theme-toggle" @click="darkMode = !darkMode" :title="darkMode ? '切换浅色' : '切换深色'">
+          <i :class="darkMode ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill'"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main -->
+    <div class="app-main">
+
+      <!-- Side panel -->
+      <aside class="side-panel scroll-area">
+
+        <!-- Location -->
+        <div class="loc-card">
+          <div class="label"><i class="bi bi-compass"></i> 当前定位（IP 定位 + 逆地理编码）</div>
+          <div class="value" v-if="location.address">
+            <i class="bi bi-geo-alt" style="color: var(--accent)"></i>
+            {{ location.address }}
+          </div>
+          <div class="value" v-else-if="locLoading" style="color: var(--muted)">
+            <span class="spinner-border spinner-border-sm"></span> 正在获取位置...
+          </div>
+          <div class="value" v-else style="color: var(--muted)">
+            位置未知
+          </div>
+          <div class="small mt-1" style="color: var(--muted)" v-if="location.city">
+            城市：{{ location.city }} · 坐标：{{ location.lng.toFixed(4) }}, {{ location.lat.toFixed(4) }}
+          </div>
+          <div class="small mt-1" style="color: var(--muted)" v-if="usingMock">
+            <i class="bi bi-exclamation-triangle"></i> 当前为 Mock 备用数据
+          </div>
+        </div>
+
+        <!-- Error banner -->
+        <div class="err-banner" v-if="errorMsg">
+          <i class="bi bi-exclamation-octagon"></i> {{ errorMsg }}
+        </div>
+
+        <!-- Search -->
+        <div class="mb-2">
+          <label class="form-label small mb-1"><i class="bi bi-search"></i> 美食搜索（关键词）</label>
+          <div class="input-group">
+            <input type="text" class="form-control" v-model="keyword"
+                   placeholder="如：川菜 / 烧烤 / 奶茶 / 粤菜"
+                   @keyup.enter="searchFood" />
+            <button class="btn btn-danger" @click="searchFood" :disabled="searching">
+              <span v-if="searching" class="spinner-border spinner-border-sm"></span>
+              搜索
+            </button>
+          </div>
+        </div>
+
+        <!-- Taste chips -->
+        <div class="mb-2">
+          <span class="small" style="color: var(--muted)">口味速选：</span>
+          <span class="chip" v-for="t in tastes" :key="t"
+                :class="{ active: keyword === t }" @click="pickTaste(t)">{{ t }}</span>
+        </div>
+
+        <!-- Sort -->
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="small" style="color: var(--muted)">排序：</span>
+          <button class="sort-btn" :class="{ active: sortMode==='distance' }" @click="setSort('distance')">
+            <i class="bi bi-signpost-2"></i> 距离最近
+          </button>
+          <button class="sort-btn" :class="{ active: sortMode==='rating' }" @click="setSort('rating')">
+            <i class="bi bi-star-fill"></i> 评分最高
+          </button>
+          <span class="small ms-auto" style="color: var(--muted)">共 {{ filtered.length }} 家</span>
+        </div>
+
+        <!-- Budget filter -->
+        <div class="mb-2">
+          <span class="small" style="color: var(--muted)">人均预算：</span>
+          <span class="chip" v-for="b in budgets" :key="b.key"
+                :class="{ active: budgetFilter===b.key }" @click="setBudget(b.key)">{{ b.label }}</span>
+        </div>
+
+        <!-- Results -->
+        <div v-if="searching" class="loading">
+          <span class="spinner-border spinner-border-sm"></span> 正在搜索附近餐厅...
+        </div>
+        <div v-else-if="filtered.length === 0" class="loading">
+          暂无结果，请尝试其他关键词。
+        </div>
+        <div v-else>
+          <div class="rest-item" v-for="(r, i) in filtered" :key="r.id || i" @click="focusMarker(r)">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div class="name">{{ r.name }}</div>
+              <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <span class="price-badge" :class="priceClass(r.avgPrice)">¥{{ r.avgPrice }}/人</span>
+                <button type="button" class="fav-btn" :class="{ 'is-fav': isFavorite(r.id) }"
+                        :aria-pressed="isFavorite(r.id)"
+                        :title="isFavorite(r.id) ? '取消收藏' : '收藏'"
+                        :aria-label="isFavorite(r.id) ? '取消收藏' : '收藏'"
+                        @click.stop="toggleFavorite(r)">
+                  <i :class="isFavorite(r.id) ? 'bi bi-heart-fill' : 'bi bi-heart'"></i>
+                </button>
+              </div>
+            </div>
+            <div class="meta">
+              {{ formatDistance(r.distance) }} · {{ r.type }} ·
+              <i class="bi bi-star-fill" style="color:#fbbf24"></i> {{ r.rating }}
+            </div>
+            <div class="reason"><i class="bi bi-lightbulb"></i> {{ r.reason }}</div>
+          </div>
+        </div>
+
+      </aside>
+
+      <!-- Map + favorites -->
+      <div class="map-panel">
+        <div class="map-area">
+          <div id="mapContainer"></div>
+          <div class="map-overlay">
+            <i class="bi bi-map"></i>
+            {{ filtered.length }} 个标记 · 中心：{{ location.lng.toFixed(4) }}, {{ location.lat.toFixed(4) }}
+          </div>
+        </div>
+
+        <section class="fav-panel" aria-label="我的收藏">
+          <div class="fav-panel-header">
+            <span><i class="bi bi-heart-fill" style="color: var(--accent)"></i> 我的收藏</span>
+            <span class="count">{{ favorites.length }}/{{ maxFavorites }}</span>
+          </div>
+          <div class="fav-list">
+            <div v-if="favorites.length === 0" class="fav-empty">
+              还没有收藏的餐厅，点击餐厅卡片上的 <i class="bi bi-heart"></i> 即可收藏
+            </div>
+            <div v-for="f in favorites" :key="f.id" class="fav-item" @click="locateFavorite(f)">
+              <div class="info">
+                <div class="name">{{ f.name }}</div>
+                <div class="meta">
+                  {{ f.type }} · ¥{{ f.avgPrice }}/人 ·
+                  <i class="bi bi-star-fill" style="color:#fbbf24"></i> {{ f.rating.toFixed(1) }}
+                </div>
+              </div>
+              <button type="button" class="icon-btn" title="在地图上定位" @click.stop="locateFavorite(f)">
+                <i class="bi bi-crosshair"></i> 定位
+              </button>
+              <button type="button" class="icon-btn" title="取消收藏" aria-label="取消收藏"
+                      @click.stop="changeFavorite(f, 'remove')">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+    </div>
+
+    <!-- Toasts -->
+    <div class="toast-stack" aria-live="polite">
+      <div v-for="t in toasts" :key="t.id" class="app-toast" :class="t.kind">{{ t.text }}</div>
+    </div>
+  </div>
+
+  <!-- Vue 3 (Composition API) -->
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.21/dist/vue.global.prod.js"></script>
+  <!-- Amap JS API (with MarkerCluster plugin for batch/clustering rendering) -->
+  <script src="https://webapi.amap.com/maps?v=2.0&key=fd51bcc06718b79f37772f45916206b6&plugin=AMap.Scale,AMap.ToolBar,AMap.MarkerCluster"></script>
+
+  <script>
+    const { createApp, ref, reactive, computed, onMounted, nextTick } = Vue;
+
+    // ---- Configuration ----
+    const AMAP_KEY = "fd51bcc06718b79f37772f45916206b6";
+    // Browsers cannot directly call restapi.amap.com when CORS headers are missing,
+    // so fetchAmap() retries a failed direct request through this public proxy.
+    const CORS_PROXY = "https://corsproxy.io/?url=";
+
+    // ---- Favorites configuration (spec: .codeartsdoer/specs/restaurant-favorites/spec.md) ----
+    const FAVORITES_STORAGE_KEY = "campusFoodMap.favorites";
+    const FAVORITES_SCHEMA_VERSION = 1;
+    const MAX_FAVORITES = 20;
+    const FAVORITE_ACTIONS = ["add", "remove"];
+    const TOAST_DURATION_MS = 3000;
+    const MAX_VISIBLE_TOASTS = 4;
+    const FAVORITE_MESSAGES = {
+      added: "已添加收藏",
+      removed: "已取消收藏",
+      failed: "操作失败，请重试",
+      full: `收藏夹已满（最多${MAX_FAVORITES}家）`,
+      noCoordinates: "该餐厅缺少坐标，无法定位"
+    };
+
+    /**
+     * Fetches an Amap REST API URL and parses the JSON body. Tries a direct request
+     * first; on failure (CORS or network) retries once through the CORS proxy.
+     * The caller falls back to Mock data if both fail.
+     * @param {string} url - Full Amap REST URL, including the key.
+     * @returns {Promise<Object>} Parsed JSON response.
+     * @throws {Error} When the direct request and the proxy request both fail.
+     */
+    const fetchAmap = async (url) => {
+      try {
+        const res = await fetch(url, { mode: "cors" });
+        if (res.ok) return await res.json();
+        throw new Error(`HTTP ${res.status}`);
+      } catch (directError) {
+        const proxyRes = await fetch(CORS_PROXY + encodeURIComponent(url));
+        if (!proxyRes.ok) {
+          throw new Error(`CORS 代理请求失败: HTTP ${proxyRes.status}（直连失败: ${directError.message}）`);
+        }
+        return await proxyRes.json();
+      }
+    };
+
+    /**
+     * Formats a distance for display.
+     * @param {number} meters - Distance in meters.
+     * @returns {string} "850m" up to 1000 m, "1.2km" above that, or "—" when unknown.
+     */
+    const formatDistance = (meters) => {
+      if (meters == null || isNaN(meters)) return "—";
+      const rounded = Math.round(meters);
+      return rounded > 1000 ? `${(rounded / 1000).toFixed(1)}km` : `${rounded}m`;
+    };
+
+    /**
+     * Checks that a value is a finite number within [min, max].
+     * @param {*} value - Value to check.
+     * @param {number} min - Lowest allowed value.
+     * @param {number} max - Highest allowed value.
+     * @returns {boolean} True when the value is a number in range.
+     */
+    const isFiniteInRange = (value, min, max) =>
+      typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+
+    /**
+     * Creates an element with an optional class and text. Text is set through
+     * textContent, so it is never parsed as HTML.
+     * @param {string} tagName - Element tag, e.g. "div".
+     * @param {string} [className=""] - CSS class list.
+     * @param {string} [text=""] - Text content.
+     * @returns {HTMLElement} The new element.
+     */
+    const createElement = (tagName, className = "", text = "") => {
+      const element = document.createElement(tagName);
+      if (className) element.className = className;
+      if (text) element.textContent = text;
+      return element;
+    };
+
+    // ---- Mock fallback data ----
+    const MOCK_LOCATION = {
+      city: "北京市",
+      lng: 116.397428, lat: 39.90923,
+      address: "北京市东城区天安门广场（Mock 备用位置）"
+    };
+    const MOCK_RESTAURANTS = [
+      { id: "mock-1", name: "老四川风味馆", distance: 320, avgPrice: 58, type: "川菜", rating: 4.5, lng: 116.400, lat: 39.910, reason: "麻辣鲜香，适合宿舍聚餐" },
+      { id: "mock-2", name: "粤式茶餐厅",   distance: 560, avgPrice: 95, type: "粤菜", rating: 4.6, lng: 116.395, lat: 39.908, reason: "环境优雅，适合约会小聚" },
+      { id: "mock-3", name: "樱花日料",     distance: 780, avgPrice: 120,type: "日本料理", rating: 4.7, lng: 116.394, lat: 39.912, reason: "精致定食，安静自习后好去处" },
+      { id: "mock-4", name: "校园西餐厅",   distance: 410, avgPrice: 88, type: "西餐", rating: 4.2, lng: 116.398, lat: 39.906, reason: "牛排意面，社团活动推荐" },
+      { id: "mock-5", name: "兰州拉面馆",   distance: 180, avgPrice: 22, type: "小吃", rating: 4.1, lng: 116.396, lat: 39.911, reason: "经济实惠，赶课首选" },
+      { id: "mock-6", name: "一点点奶茶",   distance: 250, avgPrice: 18, type: "奶茶", rating: 4.3, lng: 116.399, lat: 39.909, reason: "下午茶续命神器" },
+      { id: "mock-7", name: "重庆小面",     distance: 690, avgPrice: 25, type: "小吃", rating: 4.0, lng: 116.393, lat: 39.907, reason: "地道巴适，性价比之王" },
+      { id: "mock-8", name: "顺德双皮奶",   distance: 920, avgPrice: 35, type: "粤菜", rating: 4.4, lng: 116.402, lat: 39.913, reason: "甜品控必打卡" }
+    ];
+
+    /**
+     * A saved restaurant, as stored in localStorage.
+     * @typedef {Object} FavoriteItem
+     * @property {string} id - Amap POI ID, or "mock-N" for Mock data.
+     * @property {string} name - Filtered restaurant name (max 100 characters).
+     * @property {string} type - Taste category, e.g. "川菜".
+     * @property {number} avgPrice - Average price per person (RMB), rounded.
+     * @property {number} rating - Rating from 0 to 5, one decimal place.
+     * @property {number} lng - Longitude.
+     * @property {number} lat - Latitude.
+     * @property {number} addedAt - Time saved (ms since epoch); the list is newest first.
+     */
+
+    /** Input checks for the favorites feature. Invalid input is logged with console.warn and rejected. */
+    const validator = {
+      /**
+       * Checks that a restaurant ID is a non-empty string.
+       * @param {*} restaurantId - Value to check.
+       * @returns {boolean} True when the ID is valid.
+       */
+      validateRestaurantId(restaurantId) {
+        if (typeof restaurantId === "string" && restaurantId.trim() !== "") return true;
+        console.warn("[favorites] 餐厅ID必须为非空字符串，已忽略本次操作：", restaurantId);
+        return false;
+      },
+
+      /**
+       * Checks that a favorite action is "add" or "remove".
+       * @param {*} action - Value to check.
+       * @returns {boolean} True when the action is valid.
+       */
+      validateAction(action) {
+        if (FAVORITE_ACTIONS.includes(action)) return true;
+        console.warn("[favorites] 操作类型必须为 add 或 remove，已忽略本次操作：", action);
+        return false;
+      },
+
+      /**
+       * Checks every field of a favorite item.
+       * @param {*} item - Candidate FavoriteItem.
+       * @returns {boolean} True when the item can be stored.
+       */
+      validateFavoriteItem(item) {
+        if (!item || typeof item !== "object") {
+          console.warn("[favorites] 收藏项必须为对象，已忽略：", item);
+          return false;
+        }
+        if (!validator.validateRestaurantId(item.id)) return false;
+        const problems = [];
+        if (typeof item.name !== "string" || item.name.trim() === "") problems.push("name");
+        if (typeof item.type !== "string") problems.push("type");
+        if (!isFiniteInRange(item.avgPrice, 0, 100000)) problems.push("avgPrice");
+        if (!isFiniteInRange(item.rating, 0, 5)) problems.push("rating");
+        if (!isFiniteInRange(item.lng, -180, 180)) problems.push("lng");
+        if (!isFiniteInRange(item.lat, -90, 90)) problems.push("lat");
+        if (!isFiniteInRange(item.addedAt, 0, Number.MAX_SAFE_INTEGER)) problems.push("addedAt");
+        if (problems.length === 0) return true;
+        console.warn(`[favorites] 收藏项字段无效（${problems.join(", ")}），已忽略：`, item);
+        return false;
+      }
+    };
+
+    /** XSS filtering for text that is about to be stored. */
+    const xssFilter = {
+      /**
+       * Removes HTML tags, markup and quote characters, script URLs and inline
+       * event-handler patterns from a string, then trims it to a maximum length.
+       * @param {*} value - Text to filter; anything that is not a string becomes "".
+       * @param {number} [maxLength=100] - Maximum length of the result.
+       * @returns {string} Filtered text.
+       */
+      sanitizeText(value, maxLength = 100) {
+        if (typeof value !== "string") return "";
+        return value
+          .replace(/<[^>]*>/g, "")          // HTML tags
+          .replace(/[<>"'`]/g, "")           // leftover markup and quote characters
+          .replace(/javascript\s*:/gi, "")    // script URLs
+          .replace(/\bon[a-z]+\s*=/gi, "")    // inline handlers such as onerror=
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, maxLength);
+      },
+
+      /**
+       * Returns a filtered copy of a favorite item that keeps only known fields.
+       * @param {FavoriteItem} item - An item that already passed validation.
+       * @returns {FavoriteItem} Filtered copy.
+       */
+      sanitizeFavoriteItem(item) {
+        return {
+          id: xssFilter.sanitizeText(item.id, 64),
+          name: xssFilter.sanitizeText(item.name),
+          type: xssFilter.sanitizeText(item.type, 20),
+          avgPrice: Math.round(item.avgPrice),
+          rating: Math.round(item.rating * 10) / 10,
+          lng: item.lng,
+          lat: item.lat,
+          addedAt: item.addedAt
+        };
+      }
+    };
+
+    /** localStorage persistence for favorites. Every item is validated and filtered on the way in and out. */
+    const favoriteStore = {
+      /**
+       * Turns a raw item into a storable favorite: validate, XSS-filter, then
+       * validate again (filtering can empty a field).
+       * @param {*} rawItem - Candidate item.
+       * @returns {FavoriteItem|null} The filtered item, or null when it is invalid.
+       */
+      prepare(rawItem) {
+        if (!validator.validateFavoriteItem(rawItem)) return null;
+        const cleanItem = xssFilter.sanitizeFavoriteItem(rawItem);
+        return validator.validateFavoriteItem(cleanItem) ? cleanItem : null;
+      },
+
+      /**
+       * Reads favorites from localStorage. Unreadable or corrupt data gives an
+       * empty list; invalid items, duplicates and items over the limit are dropped.
+       * @returns {FavoriteItem[]} Valid favorites, newest first.
+       */
+      load() {
+        let raw = null;
+        try {
+          raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+        } catch (error) {
+          console.warn("[favorites] 无法读取 localStorage，收藏列表以空列表启动：", error);
+          return [];
+        }
+        if (!raw) return [];
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (error) {
+          console.warn("[favorites] 收藏数据不是有效的 JSON，已忽略");
+          return [];
+        }
+        if (!parsed || parsed.version !== FAVORITES_SCHEMA_VERSION || !Array.isArray(parsed.items)) {
+          console.warn("[favorites] 收藏数据格式或版本不受支持，已忽略：", parsed);
+          return [];
+        }
+
+        const seenIds = new Set();
+        const items = [];
+        parsed.items.forEach((rawItem) => {
+          const item = favoriteStore.prepare(rawItem);
+          if (!item) return;
+          if (seenIds.has(item.id)) {
+            console.warn("[favorites] 发现重复收藏，已去重：", item.id);
+            return;
+          }
+          seenIds.add(item.id);
+          items.push(item);
+        });
+        return items.sort((a, b) => b.addedAt - a.addedAt).slice(0, MAX_FAVORITES);
+      },
+
+      /**
+       * Writes favorites to localStorage.
+       * @param {FavoriteItem[]} items - Favorites to save, newest first.
+       * @returns {boolean} True when saved; false when storage is unavailable or full.
+       */
+      save(items) {
+        try {
+          const payload = JSON.stringify({ version: FAVORITES_SCHEMA_VERSION, items });
+          window.localStorage.setItem(FAVORITES_STORAGE_KEY, payload);
+          return true;
+        } catch (error) {
+          console.warn("[favorites] 写入 localStorage 失败：", error);
+          return false;
+        }
+      }
+    };
+
+    createApp({
+      /**
+       * Creates the app state and behaviour: location, POI search, map markers and favorites.
+       * @returns {Object} Values and functions used by the template.
+       */
+      setup() {
+        const darkMode = ref(false);
+        const keyword = ref("");
+        const searching = ref(false);
+        const locLoading = ref(false);
+        const usingMock = ref(false);
+        const errorMsg = ref("");
+        const sortMode = ref("distance");
+        const budgetFilter = ref("all");
+        const restaurants = ref([]);
+        const favorites = ref(favoriteStore.load());
+        const toasts = ref([]);
+
+        const location = reactive({
+          city: "", lng: 116.397428, lat: 39.90923, address: ""
+        });
+
+        const tastes = ["川菜", "粤菜", "日本料理", "西餐", "小吃", "奶茶"];
+        const budgets = [
+          { key: "all",    label: "不限" },
+          { key: "budget", label: "经济 <30" },
+          { key: "mid",    label: "中档 30-80" },
+          { key: "high",   label: "高档 >80" }
+        ];
+
+        let map = null;
+        let markers = [];
+        let cluster = null;
+        let infoWindow = null;
+        let infoRestaurant = null; // restaurant shown in the info window
+        let toastSeq = 0;
+
+        /** IDs of all favorites; card icons, the panel and the info window all read from this. */
+        const favoriteIds = computed(() => new Set(favorites.value.map((item) => item.id)));
+
+        // ---- Price helpers ----
+
+        /**
+         * Returns the CSS class for a price badge.
+         * @param {number} price - Average price per person (RMB).
+         * @returns {string} "price-budget", "price-mid" or "price-high".
+         */
+        const priceClass = (price) => (price < 30 ? "price-budget" : (price <= 80 ? "price-mid" : "price-high"));
+
+        /**
+         * Returns the budget band for a price.
+         * @param {number} price - Average price per person (RMB).
+         * @returns {string} "budget", "mid" or "high".
+         */
+        const priceBand = (price) => (price < 30 ? "budget" : (price <= 80 ? "mid" : "high"));
+
+        /**
+         * Builds the recommendation reason shown under a restaurant.
+         * @param {Object} restaurant - Restaurant with distance, rating, avgPrice and type.
+         * @returns {string} Comma-separated reason tags.
+         */
+        const buildReason = (restaurant) => {
+          const band = priceBand(restaurant.avgPrice);
+          const tags = [];
+          if (restaurant.distance <= 1000) tags.push("步行可达");
+          if (restaurant.rating >= 4.5) tags.push("高分好评");
+          if (band === "budget") tags.push("性价比之选");
+          if (band === "high") tags.push("适合聚餐请客");
+          if (restaurant.type === "奶茶") tags.push("下午茶续命");
+          if (restaurant.type === "小吃") tags.push("赶课速食");
+          if (tags.length === 0) tags.push("值得一试");
+          return tags.join("，");
+        };
+
+        /** Restaurants after the budget filter, sorted by the selected mode. */
+        const filtered = computed(() => {
+          let list = restaurants.value.slice();
+          if (budgetFilter.value !== "all") {
+            list = list.filter((r) => priceBand(r.avgPrice) === budgetFilter.value);
+          }
+          list.sort((a, b) => (sortMode.value === "distance"
+            ? a.distance - b.distance
+            : b.rating - a.rating));
+          return list;
+        });
+
+        // ---- REST: IP location ----
+
+        /**
+         * Looks up the user's approximate location from their IP address.
+         * @returns {Promise<{city: string, lng: number, lat: number}>} Center of the IP's area.
+         * @throws {Error} When the lookup fails or returns no area.
+         */
+        const fetchIpLocation = async () => {
+          const url = `https://restapi.amap.com/v3/ip?key=${AMAP_KEY}`;
+          const data = await fetchAmap(url);
+          if (data.status !== "1" || !data.rectangle) throw new Error("IP 定位失败");
+          // rectangle: "lng1,lat1;lng2,lat2"
+          const [p1, p2] = data.rectangle.split(";");
+          const [lng1, lat1] = p1.split(",").map(Number);
+          const [lng2, lat2] = p2.split(",").map(Number);
+          return {
+            city: data.city || data.province || "",
+            lng: (lng1 + lng2) / 2,
+            lat: (lat1 + lat2) / 2
+          };
+        };
+
+        // ---- REST: Re-geocoding ----
+
+        /**
+         * Converts coordinates to a street address.
+         * @param {number} lng - Longitude.
+         * @param {number} lat - Latitude.
+         * @returns {Promise<string>} Formatted address.
+         * @throws {Error} When the request fails.
+         */
+        const fetchRegeo = async (lng, lat) => {
+          const url = `https://restapi.amap.com/v3/geocode/regeo?key=${AMAP_KEY}&location=${lng},${lat}&extensions=base`;
+          const data = await fetchAmap(url);
+          if (data.status !== "1") throw new Error("逆地理编码失败");
+          return data.regeocode.formatted_address;
+        };
+
+        // ---- REST: Nearby POI search ----
+
+        /**
+         * Searches restaurants within 5 km of the current location.
+         * @param {string} kw - Search keyword, e.g. "川菜".
+         * @returns {Promise<Object[]>} Restaurants with id, name, distance (m), price, type, rating and coordinates.
+         * @throws {Error} When the request fails.
+         */
+        const fetchPoi = async (kw) => {
+          const { lng, lat } = location;
+          // 050000 = 餐饮服务; the around endpoint sorts with sortrule, not sort
+          const url = `https://restapi.amap.com/v3/place/around?key=${AMAP_KEY}`
+                    + `&keywords=${encodeURIComponent(kw)}`
+                    + `&types=050000`
+                    + `&location=${lng},${lat}`
+                    + `&radius=5000`
+                    + `&sortrule=distance`
+                    + `&offset=20&page=1&extensions=base`;
+          const data = await fetchAmap(url);
+          if (data.status !== "1") throw new Error("POI 搜索失败");
+          return (data.pois || [])
+            .filter((p) => p.location && String(p.location).includes(","))  // drop POIs without coords
+            .map((p) => {
+              const [plng, plat] = p.location.split(",").map(Number);
+              return {
+                // Amap sends empty fields as [], so only a string counts as an ID
+                id: typeof p.id === "string" ? p.id : "",
+                name: p.name,
+                distance: parseDistance(p.distance, [lng, lat], [plng, plat]),
+                avgPrice: parseAvgPrice(p),
+                type: mapType(p.type, kw),
+                rating: p.biz_ext && p.biz_ext.rating ? Number(p.biz_ext.rating) : (4.0 + Math.random() * 0.6),
+                lng: plng, lat: plat,
+                reason: ""
+              };
+            });
+        };
+
+        /**
+         * Reads a POI distance, calculating it locally when the API leaves it out.
+         * Amap sends empty fields as [], and Number([]) is 0, so only a non-empty
+         * string or a number is accepted.
+         * @param {*} raw - The POI's distance field.
+         * @param {number[]} from - [lng, lat] of the search center.
+         * @param {number[]} to - [lng, lat] of the restaurant.
+         * @returns {number} Distance in meters, rounded.
+         */
+        const parseDistance = (raw, from, to) => {
+          const hasValue = typeof raw === "number" || (typeof raw === "string" && raw.trim() !== "");
+          const n = hasValue ? Number(raw) : NaN;
+          return Math.round(Number.isFinite(n) ? n : AMap.GeometryUtil.distance(from, to));
+        };
+
+        /**
+         * Reads the average price of a POI.
+         * @param {Object} poi - Amap POI.
+         * @returns {number} Price per person (RMB); a random value from 20 to 110 when missing.
+         */
+        const parseAvgPrice = (poi) => {
+          if (poi.biz_ext && poi.biz_ext.cost) {
+            const n = Number(poi.biz_ext.cost);
+            if (!isNaN(n) && n > 0) return Math.round(n);
+          }
+          // fallback random within plausible range
+          return Math.round(20 + Math.random() * 90);
+        };
+
+        /**
+         * Maps an Amap POI type (or the search keyword) to one of the taste categories.
+         * @param {string} typeStr - Amap POI type text.
+         * @param {string} kw - Search keyword, used when the type is empty.
+         * @returns {string} Taste category.
+         */
+        const mapType = (typeStr, kw) => {
+          const t = (typeStr || kw || "");
+          if (t.includes("川") || t.includes("火锅")) return "川菜";
+          if (t.includes("粤") || t.includes("茶餐厅")) return "粤菜";
+          if (t.includes("日") || t.includes("寿司")) return "日本料理";
+          if (t.includes("西") || t.includes("牛排")) return "西餐";
+          if (t.includes("奶") || t.includes("茶")) return "奶茶";
+          return "小吃";
+        };
+
+        // ---- Map ----
+
+        /**
+         * Creates the Amap map with performance-oriented settings.
+         * @returns {void}
+         */
+        const initMap = () => {
+          map = new AMap.Map("mapContainer", {
+            zoom: 14,
+            center: [location.lng, location.lat],
+            viewMode: "2D",
+            enableHighResolution: false,   // disable high-DPI rendering to reduce GPU load
+            zooms: [12, 18],               // clamp zoom range to avoid over-rendering distant tiles
+            fadeEffect: false,             // disable fade animation to remove frame drops on zoom
+            resizeEnable: true
+          });
+          map.addControl(new AMap.Scale());
+          map.addControl(new AMap.ToolBar({ position: "RB" }));
+          infoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -30) });
+        };
+
+        /**
+         * Removes all restaurant markers and the cluster from the map.
+         * @returns {void}
+         */
+        const clearMarkers = () => {
+          if (cluster) { cluster.setMap(null); cluster = null; }
+          markers.forEach((m) => map.remove(m));
+          markers = [];
+        };
+
+        /**
+         * Draws markers for the filtered restaurants. MarkerCluster batches rendering
+         * and groups nearby markers, preventing frame drops with many markers.
+         * @returns {void}
+         */
+        const renderMarkers = () => {
+          clearMarkers();
+          const newMarkers = filtered.value.map((r) => {
+            const marker = new AMap.Marker({
+              position: [r.lng, r.lat],
+              title: r.name,
+              icon: new AMap.Icon({
+                image: "https://webapi.amap.com/theme/v1.3/markers/n/mark_r.png",
+                size: new AMap.Size(25, 34),
+                imageSize: new AMap.Size(25, 34)
+              })
+            });
+            marker.on("click", () => openInfo(r));
+            markers.push(marker);
+            return marker;
+          });
+          if (newMarkers.length === 0) return;
+          cluster = new AMap.MarkerCluster(map, newMarkers, {
+            gridSize: 60,
+            maxZoom: 16,
+            averageCenter: true
+          });
+        };
+
+        /**
+         * Builds the info window content with DOM APIs. All restaurant text goes in
+         * through textContent and the favorite button uses addEventListener.
+         * @param {Object} restaurant - Search result or FavoriteItem.
+         * @returns {HTMLElement} Info window content.
+         */
+        const buildInfoContent = (restaurant) => {
+          const root = createElement("div", "iw");
+          const metaParts = [
+            Number.isFinite(restaurant.distance) ? formatDistance(restaurant.distance) : "",
+            `¥${restaurant.avgPrice}/人`,
+            restaurant.type
+          ].filter(Boolean);
+          root.append(
+            createElement("div", "iw-name", restaurant.name),
+            createElement("div", "iw-meta", metaParts.join(" · ")),
+            createElement("div", "iw-rating", `★ ${Number(restaurant.rating).toFixed(1)}`)
+          );
+          if (restaurant.reason) root.append(createElement("div", "iw-reason", restaurant.reason));
+
+          const saved = isFavorite(restaurant.id);
+          const favButton = createElement("button", saved ? "iw-fav is-fav" : "iw-fav", saved ? "♥ 已收藏" : "♡ 收藏");
+          favButton.type = "button";
+          favButton.addEventListener("click", () => toggleFavorite(restaurant));
+          root.append(favButton);
+          return root;
+        };
+
+        /**
+         * Opens the map info window for a restaurant.
+         * @param {Object} restaurant - Search result or FavoriteItem.
+         * @returns {void}
+         */
+        const openInfo = (restaurant) => {
+          if (!map || !infoWindow) return;
+          infoRestaurant = restaurant;
+          infoWindow.setContent(buildInfoContent(restaurant));
+          infoWindow.open(map, [restaurant.lng, restaurant.lat]);
+        };
+
+        /**
+         * Re-renders the open info window if it shows the given restaurant, so its
+         * favorite button matches the current state.
+         * @param {string} restaurantId - Restaurant whose state changed.
+         * @returns {void}
+         */
+        const refreshInfoWindow = (restaurantId) => {
+          if (!infoWindow || !infoRestaurant || infoRestaurant.id !== restaurantId) return;
+          if (typeof infoWindow.getIsOpen === "function" && !infoWindow.getIsOpen()) return;
+          infoWindow.setContent(buildInfoContent(infoRestaurant));
+        };
+
+        /**
+         * Centers the map on a restaurant and opens its info window.
+         * @param {Object} restaurant - Search result or FavoriteItem.
+         * @returns {void}
+         */
+        const focusMarker = (restaurant) => {
+          if (!map) return;
+          map.setZoomAndCenter(15, [restaurant.lng, restaurant.lat]);
+          openInfo(restaurant);
+        };
+
+        // ---- Toasts ----
+
+        /**
+         * Shows a message in the top-right corner for TOAST_DURATION_MS.
+         * @param {string} text - Message text.
+         * @param {string} [kind="info"] - "success", "error" or "info"; sets the color.
+         * @returns {void}
+         */
+        const showToast = (text, kind = "info") => {
+          toastSeq += 1;
+          const toastId = toastSeq;
+          toasts.value = [...toasts.value, { id: toastId, text, kind }].slice(-MAX_VISIBLE_TOASTS);
+          setTimeout(() => {
+            toasts.value = toasts.value.filter((toast) => toast.id !== toastId);
+          }, TOAST_DURATION_MS);
+        };
+
+        // ---- Favorites ----
+
+        /**
+         * Tells whether a restaurant is in the favorites.
+         * @param {string} restaurantId - Restaurant ID.
+         * @returns {boolean} True when saved.
+         */
+        const isFavorite = (restaurantId) => favoriteIds.value.has(restaurantId);
+
+        /**
+         * Saves a new favorites list, then updates the page. If saving fails the
+         * current state is kept and a failure toast is shown.
+         * @param {FavoriteItem[]} nextFavorites - The complete new list.
+         * @param {string} message - Toast shown on success.
+         * @param {string} kind - Toast kind on success.
+         * @param {string} restaurantId - Restaurant that changed, used to refresh the info window.
+         * @returns {boolean} True when saved.
+         */
+        const commitFavorites = (nextFavorites, message, kind, restaurantId) => {
+          if (!favoriteStore.save(nextFavorites)) {
+            showToast(FAVORITE_MESSAGES.failed, "error");
+            return false;
+          }
+          favorites.value = nextFavorites;
+          showToast(message, kind);
+          refreshInfoWindow(restaurantId);
+          return true;
+        };
+
+        /**
+         * Adds a restaurant to the favorites. The ID must already be validated.
+         * @param {Object} restaurant - Search result or FavoriteItem.
+         * @returns {boolean} True when added.
+         */
+        const addFavorite = (restaurant) => {
+          if (isFavorite(restaurant.id)) {
+            console.warn("[favorites] 同一餐厅不能重复收藏，已忽略：", restaurant.id);
+            return false;
+          }
+          if (favorites.value.length >= MAX_FAVORITES) {
+            showToast(FAVORITE_MESSAGES.full, "error");
+            return false;
+          }
+          const item = favoriteStore.prepare({
+            id: restaurant.id,
+            name: restaurant.name,
+            type: restaurant.type,
+            avgPrice: restaurant.avgPrice,
+            rating: restaurant.rating,
+            lng: restaurant.lng,
+            lat: restaurant.lat,
+            addedAt: Date.now()
+          });
+          if (!item) {
+            showToast(FAVORITE_MESSAGES.failed, "error");
+            return false;
+          }
+          return commitFavorites([item, ...favorites.value], FAVORITE_MESSAGES.added, "success", restaurant.id);
+        };
+
+        /**
+         * Removes a restaurant from the favorites. The ID must already be validated.
+         * @param {string} restaurantId - Restaurant ID.
+         * @returns {boolean} True when removed.
+         */
+        const removeFavorite = (restaurantId) => {
+          if (!isFavorite(restaurantId)) {
+            console.warn("[favorites] 该餐厅不在收藏夹中，已忽略：", restaurantId);
+            return false;
+          }
+          const nextFavorites = favorites.value.filter((item) => item.id !== restaurantId);
+          return commitFavorites(nextFavorites, FAVORITE_MESSAGES.removed, "info", restaurantId);
+        };
+
+        /**
+         * Single entry point for favorite changes: validates the input, then adds or removes.
+         * @param {Object} restaurant - Search result or FavoriteItem; must have a non-empty string id.
+         * @param {string} action - "add" or "remove".
+         * @returns {boolean} True when the favorites changed.
+         */
+        const changeFavorite = (restaurant, action) => {
+          if (!restaurant || typeof restaurant !== "object") {
+            console.warn("[favorites] 餐厅数据无效，已忽略本次操作：", restaurant);
+            showToast(FAVORITE_MESSAGES.failed, "error");
+            return false;
+          }
+          if (!validator.validateRestaurantId(restaurant.id) || !validator.validateAction(action)) {
+            showToast(FAVORITE_MESSAGES.failed, "error");
+            return false;
+          }
+          return action === "add" ? addFavorite(restaurant) : removeFavorite(restaurant.id);
+        };
+
+        /**
+         * Adds the restaurant if it is not saved yet, otherwise removes it.
+         * @param {Object} restaurant - Search result or FavoriteItem.
+         * @returns {boolean} True when the favorites changed.
+         */
+        const toggleFavorite = (restaurant) => {
+          const action = restaurant && isFavorite(restaurant.id) ? "remove" : "add";
+          return changeFavorite(restaurant, action);
+        };
+
+        /**
+         * Centers the map on a saved restaurant and opens its info window.
+         * Does nothing while the map is not ready.
+         * @param {FavoriteItem} item - Saved restaurant.
+         * @returns {void}
+         */
+        const locateFavorite = (item) => {
+          if (!map) return;
+          if (!Number.isFinite(item.lng) || !Number.isFinite(item.lat)) {
+            showToast(FAVORITE_MESSAGES.noCoordinates, "error");
+            return;
+          }
+          focusMarker(item);
+        };
+
+        // ---- Actions ----
+
+        /**
+         * Finds the user's location (IP, then address); falls back to the Mock location.
+         * @returns {Promise<void>}
+         */
+        const initLocation = async () => {
+          locLoading.value = true;
+          errorMsg.value = "";
+          try {
+            const ip = await fetchIpLocation();
+            location.city = ip.city;
+            location.lng = ip.lng;
+            location.lat = ip.lat;
+            try {
+              location.address = await fetchRegeo(ip.lng, ip.lat);
+            } catch (regeoError) {
+              location.address = `${ip.city}（详细地址获取失败）`;
+            }
+            usingMock.value = false;
+          } catch (error) {
+            Object.assign(location, MOCK_LOCATION);
+            usingMock.value = true;
+            errorMsg.value = `REST API 调用失败，已切换至 Mock 备用数据：${error.message}`;
+          } finally {
+            locLoading.value = false;
+            if (map) map.setCenter([location.lng, location.lat]);
+          }
+        };
+
+        /**
+         * Searches nearby restaurants for the current keyword and redraws the markers.
+         * Falls back to Mock restaurants when the search fails.
+         * @returns {Promise<void>}
+         */
+        const searchFood = async () => {
+          const kw = keyword.value.trim();
+          if (!kw) return;
+          searching.value = true;
+          errorMsg.value = "";
+          try {
+            let list = await fetchPoi(kw);
+            if (list.length === 0) list = MOCK_RESTAURANTS.filter((r) => r.type.includes(kw) || kw.includes(r.type));
+            list.forEach((r) => { r.reason = buildReason(r); });
+            restaurants.value = list;
+            await nextTick();
+            renderMarkers();
+            if (map && filtered.value.length) map.setFitView(null, false, [60, 60, 60, 60]);
+          } catch (error) {
+            // mock fallback (only when REST + proxy both fail)
+            const list = MOCK_RESTAURANTS.filter((r) => r.type.includes(kw) || kw.includes(r.type) || r.name.includes(kw));
+            const fallback = list.length ? list : MOCK_RESTAURANTS.slice();
+            fallback.forEach((r) => { r.reason = buildReason(r); });
+            restaurants.value = fallback;
+            usingMock.value = true;
+            errorMsg.value = `POI 搜索失败，已使用 Mock 数据：${error.message}`;
+            await nextTick();
+            renderMarkers();
+          } finally {
+            searching.value = false;
+          }
+        };
+
+        /**
+         * Searches for a taste chip.
+         * @param {string} taste - Taste keyword.
+         * @returns {void}
+         */
+        const pickTaste = (taste) => { keyword.value = taste; searchFood(); };
+
+        /**
+         * Changes the sort order and redraws the markers.
+         * @param {string} mode - "distance" or "rating".
+         * @returns {void}
+         */
+        const setSort = (mode) => { sortMode.value = mode; renderMarkers(); };
+
+        /**
+         * Changes the budget filter and redraws the markers.
+         * @param {string} key - "all", "budget", "mid" or "high".
+         * @returns {void}
+         */
+        const setBudget = (key) => { budgetFilter.value = key; renderMarkers(); };
+
+        // ---- Lifecycle: create the map, locate the user, run the default search ----
+        onMounted(async () => {
+          initMap();
+          await initLocation();
+          keyword.value = "川菜";
+          await searchFood();
+        });
+
+        return {
+          darkMode, keyword, searching, locLoading, usingMock, errorMsg,
+          sortMode, budgetFilter, restaurants, location,
+          tastes, budgets, filtered,
+          favorites, toasts, maxFavorites: MAX_FAVORITES,
+          priceClass, pickTaste, setSort, setBudget, searchFood, focusMarker, formatDistance,
+          isFavorite, toggleFavorite, changeFavorite, locateFavorite
+        };
+      }
+    }).mount("#app");
+  </script>
+</body>
+</html>

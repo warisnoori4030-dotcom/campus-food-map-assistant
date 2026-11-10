@@ -1,0 +1,6 @@
+*
+!.gitignore
+!specs/
+!specs/**
+!skills/
+!skills/**

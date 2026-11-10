@@ -1,0 +1,6 @@
+# Lab handouts (kept local only)
+*.docx
+~$*
+
+# Local MCP tool config (contains the API key)
+mcp_settings.json
